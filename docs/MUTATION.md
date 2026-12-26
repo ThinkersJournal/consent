@@ -80,7 +80,7 @@ The 28 missed, each with its reason:
 | 9 | see "Why no test can differ" below | equivalent: reasoned, not proven |
 | 1 | `store.rs:1569` head-copy guard to `false` | **not** equivalent, though listed above as such; `a_zero_head_copy_matches_an_empty_log`, added after this pass, is for it |
 | 1 | `store.rs:461`, the audit-log read in `Store::load` | not equivalent: it needs a fault hook that lets `check_chain` read the log and fails the read after it |
-| 2 | `main.rs` `spawn_masked` to `Ok(0)`, `Ok(1)` | reached only after an approval |
+| 2 | `main.rs` `spawn_masked` to `Ok(0)`, `Ok(1)` | `run` reaches it only after an approval; `a_masked_run_gives_the_child_the_value_and_returns_its_exit_code`, added after this pass, calls it directly and is red with either |
 | 1 | `main.rs` `read_value_from_console`, comparing the two entries | needed a console; the comparison is now `vault_ops::read_twice`, tested without one (added after this pass, not mutated since) |
 | 5 | `main.rs` `read_hidden`, Windows | needs a console |
 | 6 | `main.rs` `read_hidden`, Unix | not compiled in this Windows run; needs a terminal |

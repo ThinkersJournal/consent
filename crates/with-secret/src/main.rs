@@ -527,4 +527,25 @@ mod tests {
         assert!(!out.contains("Sup3rS3cret"), "{out}");
         assert!(out.starts_with("url=") && out.ends_with(" done"), "{out}");
     }
+
+    /// A shell that exits with the number the secret's variable holds, so the
+    /// exit code shows both that the child got the value and that its code
+    /// comes back.
+    #[test]
+    fn a_masked_run_gives_the_child_the_value_and_returns_its_exit_code() {
+        #[cfg(windows)]
+        let argv = ["cmd", "/C", "exit %WS_TEST_CODE%"];
+        #[cfg(not(windows))]
+        let argv = ["sh", "-c", "exit \"$WS_TEST_CODE\""];
+        let argv = argv.map(String::from);
+        let secret = Secret {
+            value: "7".into(),
+            env_var: "WS_TEST_CODE".into(),
+            access: Access::Read,
+            created_at: Timestamp::UNIX_EPOCH,
+            rotate_by: None,
+            lanes: Vec::new(),
+        };
+        assert_eq!(spawn_masked(&argv, "T", &secret), Ok(7));
+    }
 }
