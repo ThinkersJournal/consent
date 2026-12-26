@@ -1274,4 +1274,16 @@ mod tests {
     fn two_ampersands_split_before_a_redirection() {
         assert_eq!(split("a&&>b", Shell::Posix), some(&["a", ">b"]));
     }
+
+    /// 604:77
+    #[test]
+    fn an_ampersand_before_a_greater_than_is_a_redirection() {
+        assert_eq!(split("a &>f", Shell::Posix), some(&["a &>f"]));
+    }
+
+    /// 615:43
+    #[test]
+    fn a_comment_may_follow_a_pipe_in_posix() {
+        assert_eq!(split("a|#x", Shell::Posix), some(&["a"]));
+    }
 }
