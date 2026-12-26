@@ -682,4 +682,25 @@ mod tests {
             .iter()
             .any(|x| x.contains("'ghost' matches no lane-state file")));
     }
+
+    /// 149:13
+    #[test]
+    fn a_file_that_is_not_an_object_says_what_was_expected() {
+        let err = parse_file("[]").unwrap_err();
+        assert!(err.contains("an object of NAME: [lanes]"), "{err}");
+    }
+
+    /// 290:31
+    #[test]
+    fn newly_allowed_lanes_fit_up_to_the_limit_exactly() {
+        let plan = |len: usize| {
+            vec![Planned {
+                name: "FOO".into(),
+                old: vec![],
+                new: vec!["a".repeat(len)],
+            }]
+        };
+        assert!(prompt_text(&plan(MAX_GAINED_CHARS)).is_ok());
+        assert!(prompt_text(&plan(MAX_GAINED_CHARS + 1)).is_err());
+    }
 }

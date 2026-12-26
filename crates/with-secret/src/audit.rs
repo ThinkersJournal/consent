@@ -33,3 +33,30 @@ pub fn append(path: &Path, e: &Event) -> Result<(), String> {
     )
     .map_err(|err| err.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 24:5
+    #[test]
+    fn append_writes_one_json_line_per_event() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("audit.jsonl");
+        let e = Event {
+            at: Timestamp::UNIX_EPOCH,
+            event: "denied".into(),
+            secret: "FOO".into(),
+            role: "pm".into(),
+            session_id: "s".into(),
+            claude_pid: 1,
+            command: "c".into(),
+            reason: "r".into(),
+        };
+        append(&path, &e).unwrap();
+        append(&path, &e).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.lines().count(), 2);
+        assert!(text.lines().all(|l| l == serde_json::to_string(&e).unwrap()));
+    }
+}

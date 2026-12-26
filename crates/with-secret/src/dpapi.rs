@@ -101,3 +101,15 @@ mod tests {
         assert!(p.unprotect(&blob).is_err());
     }
 }
+
+#[cfg(all(test, not(windows)))]
+mod elsewhere {
+    use super::*;
+
+    /// 78:9, 81:9 (not compiled on Windows)
+    #[test]
+    fn dpapi_refuses_outside_windows() {
+        assert!(DpapiProtector.protect(b"x").is_err());
+        assert!(DpapiProtector.unprotect(b"x").is_err());
+    }
+}

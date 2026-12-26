@@ -1149,4 +1149,129 @@ mod tests {
         assert!(dump_reason("Write", &json!({"file_path": ".env"})).is_none());
         assert!(dump_reason("Bash", &json!({})).is_none());
     }
+
+    // -- exact splits (mutation run at f275a81) ------------------------------ //
+
+    fn split(c: &str, shell: Shell) -> Option<Vec<String>> {
+        shell_segments(c, shell)
+    }
+    fn some(v: &[&str]) -> Option<Vec<String>> {
+        Some(v.iter().map(|s| s.to_string()).collect())
+    }
+
+    /// 34:26, 34:81
+    #[test]
+    fn only_a_variable_name_makes_an_assignment() {
+        assert!(is_assignment("A_B=1"));
+        assert!(!is_assignment("=x"));
+        assert!(!is_assignment("a-b=c"));
+    }
+
+    /// 169:24, 171:15
+    #[test]
+    fn the_fallback_splits_on_each_two_character_operator() {
+        assert_eq!(loose_segments("a&&b"), ["a", "b"]);
+        assert_eq!(loose_segments("ab||cd && e"), ["ab", "cd", "e"]);
+    }
+
+    /// 226:16
+    #[test]
+    fn cmd_without_c_or_k_runs_nothing_from_its_arguments() {
+        assert!(segment_reason("cmd /? env").is_none());
+        assert!(segment_reason("cmd").is_none());
+    }
+
+    /// 300:20, 300:28, 301:29, 302:15
+    #[test]
+    fn a_backtick_body_loses_only_the_three_escapes() {
+        let body: Vec<char> = r"ab\`cd\\ef\$g\nh\".chars().collect();
+        assert_eq!(unescape_backticks(&body), r"ab`cd\ef$g\nh\");
+    }
+
+    /// 377:24
+    #[test]
+    fn a_newline_alone_is_not_a_continuation() {
+        assert_eq!(split("a\nb", Shell::Posix), some(&["a", "b"]));
+    }
+
+    /// 397:30
+    #[test]
+    fn a_backtick_substitution_of_one_character_is_followed() {
+        assert_eq!(split("`a`", Shell::Posix), some(&["a", "`a`"]));
+    }
+
+    /// 413:13, 414:69
+    #[test]
+    fn a_variable_does_not_open_a_substitution() {
+        assert_eq!(split("$a b", Shell::Posix), some(&["$a b"]));
+        assert_eq!(split("${x}", Shell::Posix), some(&["${x}"]));
+    }
+
+    /// 429:42, 468:42, 470:27
+    #[test]
+    fn powershell_quotes_that_are_empty_or_doubled_close_where_they_should() {
+        assert_eq!(split("'';a", Shell::PowerShell), some(&["''", "a"]));
+        assert_eq!(split("\"\";a", Shell::PowerShell), some(&["\"\"", "a"]));
+        assert_eq!(
+            split("\"a\"\"b\";c", Shell::PowerShell),
+            some(&["\"a\"\"b\"", "c"])
+        );
+    }
+
+    /// 440:23, 441:40, 442:23, 445:23, 568:57, 568:62, 572:23
+    #[test]
+    fn ansi_c_quotes_end_at_the_first_unescaped_quote() {
+        assert_eq!(
+            split(r"xyz $'a\'b';c", Shell::Posix),
+            some(&[r"xyz $'a\'b'", "c"])
+        );
+        assert_eq!(split("$a;b", Shell::Posix), some(&["$a", "b"]));
+    }
+
+    /// 479:23, 512:35
+    #[test]
+    fn a_here_string_ends_after_its_closing_marker() {
+        assert_eq!(
+            split("x; @\"\nbody; gci\n\"@;z", Shell::PowerShell),
+            some(&["x", "@\"\nbody; gci\n\"@", "z"])
+        );
+    }
+
+    /// 517:25, 518:25
+    #[test]
+    fn a_here_string_needs_the_at_sign_the_quote_and_the_line_end() {
+        assert_eq!(split("@x;a", Shell::PowerShell), some(&["@x", "a"]));
+        assert_eq!(split("ab\ncd", Shell::PowerShell), some(&["ab", "cd"]));
+    }
+
+    /// 542:27
+    #[test]
+    fn a_block_comment_is_skipped_exactly() {
+        assert_eq!(
+            split("aaaaaaaaaa <##>;b;c;d", Shell::PowerShell),
+            some(&["aaaaaaaaaa", "b", "c", "d"])
+        );
+    }
+
+    /// 556:27
+    #[test]
+    fn an_at_sign_inside_a_word_opens_no_here_string() {
+        assert_eq!(
+            split("abc@\"\n\";d", Shell::PowerShell),
+            some(&["abc@\"\n\"", "d"])
+        );
+    }
+
+    /// 597:41
+    #[test]
+    fn a_closing_brace_is_unmatched_only_in_powershell() {
+        assert_eq!(split("a }", Shell::Posix), some(&["a }"]));
+        assert_eq!(split("a }", Shell::PowerShell), None);
+    }
+
+    /// 599:39
+    #[test]
+    fn two_ampersands_split_before_a_redirection() {
+        assert_eq!(split("a&&>b", Shell::Posix), some(&["a", ">b"]));
+    }
 }
