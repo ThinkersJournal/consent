@@ -27,6 +27,9 @@ use crate::presence::{Presence, PresenceProvider};
 /// another id does not verify.
 pub const RPID: &str = "user-request.local";
 
+/// The title of the notification that carries the prompt.
+const SHOWN_TITLE: &str = "Approval requested: touch your security key only to approve";
+
 /// The enrolled credential, as stored.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Credential {
@@ -203,7 +206,7 @@ impl<A: Authenticator + 'static> PresenceProvider for Fido2Provider<A> {
         "fido2"
     }
 
-    fn ask(&self, challenge: &[u8; 32], _prompt: &str, wait: Duration) -> Presence {
+    fn ask(&self, challenge: &[u8; 32], prompt: &str, wait: Duration) -> Presence {
         let cred = match self.load() {
             Ok(c) => c,
             Err(e) => return Presence::Unavailable(e),
@@ -212,6 +215,16 @@ impl<A: Authenticator + 'static> PresenceProvider for Fido2Provider<A> {
             Ok(i) => i,
             Err(e) => return Presence::Unavailable(format!("credential id: {e}")),
         };
+        // the key has no screen: the person is shown the text first, and is
+        // not asked for a touch when it cannot be shown
+        let store = self.path.parent().unwrap_or(Path::new("."));
+        let tier = crate::tiered::key_tier(store).describe();
+        if let Err(w) = self
+            .notifier
+            .show(SHOWN_TITLE, &format!("{prompt}\n\n{tier}"), wait)
+        {
+            return Presence::Unavailable(format!("the prompt cannot be shown: {w}"));
+        }
         // the device call blocks until a touch; bound it by `wait`
         let (tx, rx) = mpsc::channel();
         let auth = self.auth.clone();

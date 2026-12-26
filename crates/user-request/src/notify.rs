@@ -5,6 +5,8 @@
 //! was accepted for display, never an answer.
 
 use std::path::PathBuf;
+use std::process::Command;
+use std::sync::mpsc;
 use std::time::Duration;
 
 /// Shows a text to the person. `Err` says why it could not be shown, and the
@@ -50,13 +52,51 @@ fn session_bus() -> PathBuf {
 /// Notification servers may read the body as markup, and part of it is the
 /// requester's own words.
 fn escape(s: &str) -> String {
-    s.to_string()
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 impl Notifier for DesktopNotifier {
-    fn show(&self, _title: &str, _body: &str, _stays: Duration) -> Result<(), String> {
-        let _ = (&self.command, &self.bus, self.limit, escape(""));
-        Ok(())
+    fn show(&self, title: &str, body: &str, stays: Duration) -> Result<(), String> {
+        if !self.bus.exists() {
+            return Err(format!(
+                "no desktop session (no session bus at '{}')",
+                self.bus.display()
+            ));
+        }
+        let (program, before) = self
+            .command
+            .split_first()
+            .ok_or("no notification program")?;
+        let name = program.display().to_string();
+        let mut c = Command::new(program);
+        c.args(before)
+            .arg("--app-name=user-request")
+            .arg("--urgency=critical")
+            .arg(format!("--expire-time={}", stays.as_millis()))
+            .args(["--", title, &escape(body)])
+            .env_clear()
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                format!("unix:path={}", self.bus.display()),
+            );
+        // `output` gives the child no input. A program that hangs is left
+        // behind, never waited for
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(c.output());
+        });
+        match rx.recv_timeout(self.limit) {
+            Err(_) => Err(format!("{name} did not finish in {:?}", self.limit)),
+            Ok(Err(e)) => Err(format!("{name}: {e}")),
+            Ok(Ok(o)) if o.status.success() => Ok(()),
+            Ok(Ok(o)) => Err(format!(
+                "{name} failed ({}): {}",
+                o.status,
+                String::from_utf8_lossy(&o.stderr).trim()
+            )),
+        }
     }
 }
 
