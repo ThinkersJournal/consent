@@ -34,13 +34,17 @@ with-secret vault set DB_URL --env DATABASE_URL --access read --lanes outside-cl
 with-secret DB_URL --reason "run the database migration" -- your-command --its-args
 ```
 
-- Both commands ask for approval: storing the secret, then using it.
+- Both commands ask for approval: storing the secret, then using it. `vault set` asks you to type
+  the value twice, without showing it.
+- If nobody answers, the command fails without running the program; it waits 9 minutes, or
+  `--wait-secs` (at most 14 minutes).
 - The name is `UPPER_SNAKE`. `--env` is the variable the program sees.
 - `--access` is `read` or `write`: a label that `vault list` shows. Nothing enforces it.
 - `--lanes` says who may ask. Anything that is not run by a Claude Code process is `outside-claude`: a person in their own
   terminal, and also a script, a CI job or another agent tool. A Claude Code session
   has the role its lane state file records (the `lane-state` crate), or `unmanaged-claude` if it has
-  none. A new secret must name someone, or `none`.
+  none. A new secret must name someone, or `none`;
+  several are separated by commas (`--lanes outside-claude,my-lane`).
 - The second command asks for approval (on Windows, a Hello prompt naming who, which secret and for
   how long). `--reason` is required, at least 10 characters.
   The approval lasts until local midnight, or for `--window-mins` minutes: any length (a secret approval has
@@ -50,7 +54,8 @@ with-secret DB_URL --reason "run the database migration" -- your-command --its-a
   Claude Code the requester is the process that started `with-secret` (your shell, or a script's
   interpreter), so a new shell or a new script run is asked again. For a Claude Code session the requester is that Claude Code
   process: everything it runs, subagents included, is covered until the approval ends or the session
-  restarts. `with-secret revoke DB_URL` ends the approval now.
+  restarts. `with-secret revoke DB_URL` ends every approval for that secret,
+  whoever holds it.
 - The program's output has the secret's value masked.
 
 `with-secret --help` lists the rest (`vault list`, `vault allow`, `vault remove`, `revoke`).
