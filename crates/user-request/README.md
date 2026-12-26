@@ -288,5 +288,6 @@ user-request audit verify    check the audit chain since its last reset, and its
 - **No terminal prompt, behind no flag and no environment variable.** A process running as the same user
   can type into a pty, so a terminal `y/n` would turn "a person approved" into "something on this machine
   answered". Where there is no Windows Hello, approval is by physical presence (a security key's touch, a
-  fingerprint) or it is `Unavailable` and consent fails closed. `tests/no_terminal_channel.rs` enforces it:
+  fingerprint) or it is `Unavailable` and consent fails closed. A security key has no screen, so its prompt
+  is shown in a desktop notification first; where that cannot be sent, the key is not asked. `tests/no_terminal_channel.rs` enforces it:
   no `Consent` or `Channel` implementation may read a terminal, and only listed files may touch stdin.

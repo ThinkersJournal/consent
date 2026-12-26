@@ -9,7 +9,7 @@ what the command prints. See `../../WITH-SECRET-DESIGN.md` and `../../docs/WITH-
 |---|---|---|
 | Vault at rest | DPAPI user scope (this tool's entropy) | the tiered key protector, `keyfile` tier only so far |
 | Vault directory | `%LOCALAPPDATA%\OverMind\with-secret` | `$XDG_STATE_HOME/OverMind/with-secret`, else `~/.local/state/OverMind/with-secret` |
-| Approval | Windows Hello | physical presence: a security key (build with `--features fido2`; needs `pkg-config` and `libudev-dev`), else every ask is `Unavailable` and nothing is released |
+| Approval | Windows Hello | physical presence: a security key (build with `--features fido2`; needs `pkg-config` and `libudev-dev` to build), with the prompt shown in a desktop notification (needs `/usr/bin/notify-send` and a desktop session), else every ask is `Unavailable` and nothing is released |
 | `vault set` input | hidden console input | hidden terminal input (echo off) |
 | Terminal `y/n` | none | **none, ever**: no flag, no environment variable (`user-request/tests/no_terminal_channel.rs`) |
 

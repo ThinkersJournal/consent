@@ -132,9 +132,14 @@ this document's own; the plan's acceptance does not state it.)
   missing UP flag (each must not approve). Live tests are `#[ignore]` and Linux-only:
   `user-request::presence::fido2::live_fido2_cancel_is_denied` and `...::fprintd::live_fprintd_cancel_is_denied`
   (distinct from the two existing `live_hello_cancel_is_denied`, one per crate, Windows).
-- **Where the person sees the text.** A security key has no screen, so the prompt text is shown by a
-  display-only surface (a desktop notification). It reads nothing back, so it is not a terminal-prompt
-  channel; the answer is only the touch. Section 6 states what this does and does not prove.
+- **Where the person sees the text.** A security key has no screen, so before the key is asked the prompt
+  text and the key tier are sent to a desktop notification (`/usr/bin/notify-send`, on the session bus at
+  `/run/user/<uid>/bus`; neither is taken from the environment). It reads nothing back; the answer is only
+  the touch. Where it cannot be sent (no session bus, no notification server, no `notify-send`), the key
+  is not asked and the refusal says why. Acceptance by the notification server is not proof that the text
+  was on screen. The earlier wording ("the prompt text is shown by a display-only surface (a desktop
+  notification)") was incorrect; it now says where the notification goes and that the key is not asked
+  when it cannot be sent. Section 6 states what a touch does and does not prove.
 
 ## 4. U6: no terminal-prompt channel
 
@@ -227,7 +232,7 @@ The Linux CI leg already exists (`ci.yml`: `ubuntu-latest` and `windows-latest` 
 CireSnave ruled, verbatim: *"208: accept"* (relayed by the PM 2026-10-14), accepting that for the FIDO2
 provider "a touch proves presence and the signature binds the request, but the text is shown on a surface
 an agent could influence". The limitation is stated plainly in the README and the tier in use is shown at
-approval time; the `keyfile` key tier is named the weakest. S3 is unblocked. His follow-up question, a
+approval time, in the notification of section 3; the `keyfile` key tier is named the weakest. S3 is unblocked. His follow-up question, a
 second device, is section 10 (design only; building it waits on his decision about a relay service).
 
 ## 10. Second-device approval (board 208, CireSnave's question)
