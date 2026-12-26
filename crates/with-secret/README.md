@@ -13,7 +13,8 @@ what the command prints. See `../../WITH-SECRET-DESIGN.md` and `../../docs/WITH-
 | `vault set` input | hidden console input | hidden terminal input (echo off) |
 | Terminal `y/n` | none | **none, ever**: no flag, no environment variable (`user-request/tests/no_terminal_channel.rs`) |
 
-**Weaker on Linux, stated plainly.** The `keyfile` tier keeps its key-encrypting key in the same state tree as
+**Weaker on Linux, stated plainly.** A security key's touch shows that a person was there, not that they
+read the text. The `keyfile` tier keeps its key-encrypting key in the same state tree as
 the vault, so a copy or backup of that tree carries both, and any process running as the same user can read
 it. It keeps other users out and nothing more. DPAPI at least keeps the key out of a copied directory.
 `with-secret check` names the protection in use. Secret Service and TPM2 tiers

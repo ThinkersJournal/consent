@@ -232,7 +232,9 @@ The Linux CI leg already exists (`ci.yml`: `ubuntu-latest` and `windows-latest` 
 CireSnave ruled, verbatim: *"208: accept"* (relayed by the PM 2026-10-14), accepting that for the FIDO2
 provider "a touch proves presence and the signature binds the request, but the text is shown on a surface
 an agent could influence". The limitation is stated plainly in the README and the tier in use is shown at
-approval time, in the notification of section 3; the `keyfile` key tier is named the weakest. S3 is unblocked. His follow-up question, a
+approval time, in the notification of section 3; the `keyfile` key tier is named the weakest. The earlier
+wording ("the tier in use is shown at approval time") was incorrect; it now says that the notification of
+section 3 shows it. S3 is unblocked. His follow-up question, a
 second device, is section 10 (design only; building it waits on his decision about a relay service).
 
 ## 10. Second-device approval (board 208, CireSnave's question)
