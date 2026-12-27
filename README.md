@@ -13,6 +13,10 @@ after they have. Both are Windows-first: the approval channel that is built toda
 - **Windows Hello is the only channel built.** The SMS and push channels in `user-request` are
   designed for and answer `Unavailable`. Both crates compile on Linux (CI builds there), but the
   approval and vault paths do real work only on Windows.
+- **The "Asked by" line informs, it does not authenticate.** The prompts for `vault set`,
+  `vault remove` and `vault allow` show the path and process id of the program that started
+  `with-secret`, as the operating system reports them. A program running as you picks its own file
+  name and path, and a command typed in a shell shows only as the shell. Not run on macOS.
 - **`with-secret` stops accidental exposure, not deliberate misuse.** A process that is given a
   secret can print it, and any process running as the same Windows user can decrypt the vault
   (design doc section 3).

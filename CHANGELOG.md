@@ -3,6 +3,13 @@
 Version numbers continue OverMind's. The entries below 0.12.0 are the part of OverMind's
 `CHANGELOG.md` that concerns these two crates, kept so the history travels with the code.
 
+## Unreleased (not breaking for the command; **Breaking** for `with-secret` library callers)
+
+- with-secret: the `vault set`, `vault remove` and `vault allow` prompts now carry an "Asked by" line: the
+  path and process id of the program that started `with-secret`, and of a `claude` process above it, as the
+  operating system reports them. It informs; it does not authenticate.
+- `consent::store_prompt_text`, `consent::require_approval` and `allow::prompt_text` take that line.
+
 ## 0.21.0 - 2026-12-27 (allocated by pm-assist; Breaking)
 
 - Linux, security-key approval: the approval notification now shows the prompt text and the tier in use
