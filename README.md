@@ -34,11 +34,11 @@ cargo install user-request --features fido2
 user-request enroll          # once; touch the key
 ```
 
-The key has no screen, so the prompt (who is asking, and for what) is shown in a desktop
-notification before the key is asked. That needs `/usr/bin/notify-send` (libnotify) and a desktop
+The key has no screen, so the prompt is shown in a desktop notification before the key is asked. That needs `/usr/bin/notify-send` (libnotify) and a desktop
 session; where the notification cannot be sent, the request is refused and the key is not asked. A
 touch shows that a person was there, not that they read the text: read the notification first, and
-touch only for a request you expect.
+touch only for a request you expect. A prompt to use a secret says who is asking. A prompt to change
+the vault (`vault set`, `vault remove`, `vault allow`) does not, on Linux or Windows.
 
 The notification is in 0.21.0 and later; `cargo install --list` shows which release you have. With
 an earlier one, touch the key only when you have just started the request yourself.
@@ -73,11 +73,13 @@ with-secret DB_URL --reason "run the database migration" -- your-command --its-a
   The approval lasts until local midnight, or for `--window-mins` minutes: any length (a secret approval has
   no maximum beyond having an end), and the prompt shows the end.
 - One approval covers that secret for the same requester, which for a person is the same shell, and
-  for **any command** run from that shell until the approval ends: later runs do not ask again. Outside
+  for **any command** run from that shell (except ones recognised as dumping the environment, which are
+  refused) until the approval ends: later runs do not ask again. Outside
   Claude Code the requester is the process that started `with-secret` (your shell, or a script's
   interpreter), so a new shell or a new script run is asked again. For a Claude Code session the requester is that Claude Code
   process: everything it runs, subagents included, is covered until the approval ends or the session
-  restarts. `with-secret revoke DB_URL` ends every approval for that secret,
+  restarts. Finding the Claude Code process is not yet verified on Linux, where a session may count as
+  `outside-claude`. `with-secret revoke DB_URL` ends every approval for that secret,
   whoever holds it.
 - The program's output has the secret's value masked.
 
@@ -91,8 +93,8 @@ with-secret DB_URL --reason "run the database migration" -- your-command --its-a
 - **`with-secret` stops accidental exposure, not deliberate misuse.** A process that is given a
   secret can print it in another form, and any process running as the same user can decrypt the vault
   (design doc section 3).
-- **On Linux the vault key is a file beside the vault**, weaker than Windows DPAPI: a copy of the
-  directory carries both.
+- **On Linux the vault key is a file beside the vault directory**, weaker than Windows DPAPI: a copy
+  of the state directory holding both carries both.
 - **Pre-1.0:** a change of the second version number can break the API. Breaking changes are marked
   in [`CHANGELOG.md`](CHANGELOG.md).
 - The live Windows Hello tests are `#[ignore]`d and need a person at the desktop; CI does not run them.
@@ -112,7 +114,9 @@ installed binary still says which release it came from. Both crates share one ve
 
 On Windows both crates keep their state under `%LOCALAPPDATA%\OverMind\` (`user-request\`,
 `with-secret\`); elsewhere under `$XDG_STATE_HOME/OverMind/` or `~/.local/state/OverMind/`. The name
-is a leftover from where the code started, kept so existing vaults and approvals keep working.
+is a leftover from where the code started, kept so existing vaults and approvals keep working. A copy
+of the approval audit log's latest hash is kept outside it, in the `lane-state` directory
+(`C:\Projects\.lane-state\` on Windows).
 
 ## Development
 
