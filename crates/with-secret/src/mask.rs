@@ -287,4 +287,11 @@ mod tests {
         assert_eq!(out["nested"][0], "[with-secret:TJ_DB]");
         assert_eq!(out["code"], 0);
     }
+
+    /// 62:56
+    #[test]
+    fn text_that_cannot_begin_a_value_is_passed_on_at_once() {
+        let mut m = StreamMasker::new(&[("TJ_DB", V)]);
+        assert_eq!(m.push(b"hello"), b"hello");
+    }
 }

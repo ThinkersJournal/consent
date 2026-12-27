@@ -226,4 +226,27 @@ mod tests {
         assert_eq!(before.role, after.role);
         assert_ne!(before, after);
     }
+
+    /// 37:35
+    #[test]
+    fn a_parent_that_started_in_the_same_second_is_still_the_parent() {
+        let table = [
+            p(1, None, "claude.exe", 5),
+            p(2, Some(1), "with-secret.exe", 5),
+        ];
+        let r = resolve(&table, 2, &[state("pm", 1, "s")]).unwrap();
+        assert_eq!(r.role, "pm");
+    }
+
+    /// 89:5, 96:32
+    #[test]
+    fn the_state_files_are_read_from_the_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = serde_json::to_string(&state("pm", 1, "s")).unwrap();
+        std::fs::write(dir.path().join("pm.json"), json).unwrap();
+        std::fs::write(dir.path().join("notes.txt"), "x").unwrap();
+        let found = load_states(dir.path());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].role, "pm");
+    }
 }

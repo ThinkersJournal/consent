@@ -57,6 +57,8 @@ mod tests {
         append(&path, &e).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.lines().count(), 2);
-        assert!(text.lines().all(|l| l == serde_json::to_string(&e).unwrap()));
+        assert!(text
+            .lines()
+            .all(|l| l == serde_json::to_string(&e).unwrap()));
     }
 }

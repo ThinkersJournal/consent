@@ -1286,4 +1286,24 @@ mod tests {
     fn a_comment_may_follow_a_pipe_in_posix() {
         assert_eq!(split("a|#x", Shell::Posix), some(&["a"]));
     }
+
+    /// 625:37, 625:67, 625:73
+    #[test]
+    fn a_hash_after_a_word_character_is_no_comment() {
+        assert_eq!(split("a.#x", Shell::Posix), some(&["a.#x"]));
+        assert_eq!(split("a#x", Shell::PowerShell), some(&["a#x"]));
+        // PowerShell after any other character: unsure, so give the parse up
+        assert_eq!(split("a.#x", Shell::PowerShell), None);
+    }
+
+    /// 708:23, 710:27, 710:34, 710:50, 718:17, 724:32
+    #[test]
+    fn words_come_out_as_each_shell_reads_them() {
+        assert_eq!(words("'ab' c", Shell::Posix), ["ab", "c"]);
+        assert_eq!(words("'a''b'", Shell::Posix), ["ab"]);
+        assert_eq!(words("'a' b", Shell::PowerShell), ["a", "b"]);
+        assert_eq!(words("'it''s'", Shell::PowerShell), ["it's"]);
+        assert_eq!(words(r"$'a\'b' c", Shell::Posix), ["a'b", "c"]);
+        assert_eq!(words("\"a`nb\"", Shell::PowerShell), ["anb"]);
+    }
 }

@@ -702,4 +702,38 @@ mod tests {
         };
         assert!(store.load().is_err());
     }
+
+    /// 146:83, 149:5
+    #[test]
+    fn a_leftover_is_stale_after_a_day_and_the_default_directory_is_named() {
+        assert_eq!(STALE_TEMP_AGE.as_secs(), 86_400);
+        assert!(!default_dir().unwrap().as_os_str().is_empty());
+    }
+
+    /// 178:23, 262:23, 298:19: a directory in a file's place cannot be read,
+    /// which is not the same as the file being missing
+    #[test]
+    fn a_file_that_cannot_be_read_is_an_error_not_a_missing_file() {
+        for name in [VAULT_FILE, MASKS_FILE, LEGACY_MASKS_FILE] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+            let store = VaultStore {
+                dir: dir.path().to_path_buf(),
+                protector: crate::platform::SelectedProtector::for_dir(dir.path()),
+            };
+            if name == VAULT_FILE {
+                assert!(store.load().is_err(), "{name}");
+            } else {
+                assert!(store.load_masks().is_err(), "{name}");
+            }
+        }
+    }
+
+    /// 306:19
+    #[test]
+    fn a_removal_that_fails_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(remove_if_present(dir.path()).is_err());
+        assert!(remove_if_present(&dir.path().join("absent")).is_ok());
+    }
 }
