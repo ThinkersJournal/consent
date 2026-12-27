@@ -347,6 +347,43 @@ pub fn enroll_hid(path: &Path, pin: Option<&str>) -> Result<Credential, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stored_credential_id_is_decoded_from_hex() {
+        let c = Credential {
+            id: "0aF01b".into(),
+            public_key: String::new(),
+            counter: 0,
+        };
+        assert_eq!(c.id_bytes().unwrap(), [0x0a, 0xf0, 0x1b]);
+    }
+
+    #[test]
+    fn the_provider_is_named_fido2() {
+        assert_eq!(provider(|| Behaviour::Sign).0.name(), "fido2");
+    }
+
+    #[test]
+    fn each_device_error_is_classified() {
+        for s in [
+            "CTAP2_ERR_USER_ACTION_TIMEOUT",
+            "CTAP2_ERR_ACTION_TIMEOUT",
+            "CTAP1_ERR_TIMEOUT",
+        ] {
+            assert_eq!(classify(&s), AuthError::TimedOut, "{s}");
+        }
+        for s in [
+            "CTAP2_ERR_KEEPALIVE_CANCEL",
+            "CTAP2_ERR_OPERATION_DENIED",
+            "CTAP2_ERR_USER_ACTION_PENDING",
+        ] {
+            assert_eq!(classify(&s), AuthError::Cancelled, "{s}");
+        }
+        for s in ["FIDO device not found", "Multiple FIDO devices"] {
+            assert!(matches!(classify(&s), AuthError::NoDevice(_)), "{s}");
+        }
+        assert!(matches!(classify(&"anything else"), AuthError::Other(_)));
+    }
     use ring::rand::SystemRandom;
     use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 

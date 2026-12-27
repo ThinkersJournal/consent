@@ -97,3 +97,15 @@ mod tests {
         assert!(Dpapi { entropy: b"b" }.unprotect(&blob).is_err());
     }
 }
+
+#[cfg(all(test, not(windows)))]
+mod stub_tests {
+    use super::*;
+
+    #[test]
+    fn dpapi_off_windows_refuses_both_ways() {
+        let d = Dpapi { entropy: b"a" };
+        assert!(d.protect(b"plain").is_err());
+        assert!(d.unprotect(b"blob").is_err());
+    }
+}
