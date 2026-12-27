@@ -186,11 +186,15 @@ fn pump_masked(mut src: impl Read, mut dst: impl Write, name: &str, value: &str)
 }
 
 fn require_hello(action: &str, name: &str) -> Result<(), String> {
+    // An unreadable table says the starter is not known; the person still decides
+    let table = SysinfoFacts::new(PathBuf::new())
+        .process_table()
+        .unwrap_or_default();
     require_approval(
         &user_request::platform::platform_consent(),
         action,
         name,
-        "",
+        &identity::asked_by(&table, std::process::id()),
     )
 }
 
@@ -396,7 +400,11 @@ fn allow_cmd(store: &VaultStore<SelectedProtector>, args: &[String]) -> Result<u
             }
         }
     };
-    match consent.ask_bound(&allow::prompt_text(&plan, "")?, &binding, DEFAULT_WAIT) {
+    match consent.ask_bound(
+        &allow::prompt_text(&plan, &identity::asked_by(&table, std::process::id()))?,
+        &binding,
+        DEFAULT_WAIT,
+    ) {
         ConsentOutcome::Approved => {}
         other => {
             log("allow-refused", &plan);

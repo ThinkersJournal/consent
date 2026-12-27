@@ -85,9 +85,48 @@ pub fn resolve(
     })
 }
 
-/// The line a vault-change prompt carries about who started this run.
-pub fn asked_by(_table: &[ProcEntry], _self_pid: u32) -> String {
-    String::new()
+/// The longest program path a prompt shows. The file name, at the end, is kept.
+const PATH_CHARS: usize = 100;
+
+fn shown(s: &str) -> String {
+    let s = user_request::channel::clean(s);
+    let n = s.chars().count();
+    if n <= PATH_CHARS {
+        return s;
+    }
+    let tail: String = s.chars().skip(n - PATH_CHARS * 2 / 3).collect();
+    let head: String = s.chars().take(PATH_CHARS / 3).collect();
+    format!("{head}...{tail}")
+}
+
+/// The line a vault-change prompt carries about who started this run, from the
+/// process table alone. It informs and does not authenticate: a same-user
+/// program picks its own file name and path. The starter's process name and
+/// arguments, which it can set, are never shown.
+pub fn asked_by(table: &[ProcEntry], self_pid: u32) -> String {
+    const HEAD: &str = "Asked by (per the operating system): ";
+    let find = |pid: u32| table.iter().find(|e| e.pid == pid);
+    // A parent that started after its child is a reused pid.
+    let parent_of = |c: &ProcEntry| {
+        c.parent
+            .and_then(find)
+            .filter(|p| p.start_time_secs <= c.start_time_secs)
+    };
+    let Some(starter) = find(self_pid).and_then(parent_of) else {
+        return format!("{HEAD}the starting process is not known");
+    };
+    let path = match &starter.exe {
+        Some(p) => shown(&p.to_string_lossy()),
+        None => "program path not readable".into(),
+    };
+    let mut line = format!("{HEAD}{path} (pid {})", starter.pid);
+    let above = std::iter::successors(Some(starter), |c| parent_of(c))
+        .take(64)
+        .find(|p| is_claude(&p.name));
+    if let Some(a) = above.filter(|a| a.pid != starter.pid) {
+        line.push_str(&format!(", under {} (pid {})", shown(&a.name), a.pid));
+    }
+    line
 }
 
 pub fn load_states(dir: &Path) -> Vec<LaneState> {

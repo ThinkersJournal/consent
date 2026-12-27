@@ -270,9 +270,9 @@ fn clip(s: String) -> String {
 /// What the person sees. ⚠️ Shows each entry and its NEW list (and the old
 /// one): approving a list the approver cannot see would defeat the point.
 /// Entries past `PROMPT_ENTRIES` are counted, and the binding covers them.
-pub fn prompt_text(plan: &[Planned], _asked_by: &str) -> Result<String, String> {
+pub fn prompt_text(plan: &[Planned], asked_by: &str) -> Result<String, String> {
     let mut t = format!(
-        "with-secret: change which lanes may request {} secret(s)?",
+        "with-secret: change which lanes may request {} secret(s)?\n{asked_by}",
         plan.len()
     );
     // Never clipped, and before the entries (a dialog cuts the tail): every

@@ -14,8 +14,8 @@ pub use user_request::consent::{Consent, ConsentOutcome};
 
 /// The prompt for changing the vault itself (`vault set`, `vault remove`).
 /// `asked_by` is [`crate::identity::asked_by`].
-pub fn store_prompt_text(action: &str, secret: &str, _asked_by: &str) -> String {
-    format!("with-secret: {action} secret {secret} in the vault?")
+pub fn store_prompt_text(action: &str, secret: &str, asked_by: &str) -> String {
+    format!("with-secret: {action} secret {secret} in the vault?\n{asked_by}")
 }
 
 /// Only an explicit approval lets the vault change. The ask is bound to the
