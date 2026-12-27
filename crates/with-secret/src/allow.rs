@@ -270,7 +270,7 @@ fn clip(s: String) -> String {
 /// What the person sees. ⚠️ Shows each entry and its NEW list (and the old
 /// one): approving a list the approver cannot see would defeat the point.
 /// Entries past `PROMPT_ENTRIES` are counted, and the binding covers them.
-pub fn prompt_text(plan: &[Planned]) -> Result<String, String> {
+pub fn prompt_text(plan: &[Planned], _asked_by: &str) -> Result<String, String> {
     let mut t = format!(
         "with-secret: change which lanes may request {} secret(s)?",
         plan.len()
@@ -345,6 +345,17 @@ pub fn warnings(plan: &[Planned], known_roles: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_lane_prompt_carries_the_requester_line_before_the_entries() {
+        let plan = [Planned {
+            name: "A_B".into(),
+            old: vec![],
+            new: vec!["x".into()],
+        }];
+        let text = prompt_text(&plan, "Asked by: X").unwrap();
+        assert_eq!(text.lines().nth(1), Some("Asked by: X"), "{text}");
+    }
+
     use super::*;
     use crate::vault::{Access, Secret};
     use jiff::Timestamp;
@@ -528,7 +539,7 @@ mod tests {
             old: s(&["pm"]),
             new: s(&["pm", "overmind"]),
         }];
-        let t = prompt_text(&p).unwrap();
+        let t = prompt_text(&p, "by").unwrap();
         assert!(t.contains("FOO: pm -> pm, overmind"), "{t}");
         assert!(t.contains("Newly allowed (all entries): overmind"), "{t}");
         assert!(!t.contains("allowd"));
@@ -537,7 +548,7 @@ mod tests {
             old: s(&["pm"]),
             new: vec![],
         }];
-        let t = prompt_text(&p).unwrap();
+        let t = prompt_text(&p, "by").unwrap();
         assert!(t.contains("-> nobody") && t.contains("Newly allowed (all entries): none"));
     }
 
@@ -550,7 +561,7 @@ mod tests {
                 new: s(&["pm"]),
             })
             .collect();
-        let t = prompt_text(&plan).unwrap();
+        let t = prompt_text(&plan, "by").unwrap();
         assert!(t.contains("SEC_0") && t.contains("SEC_7"));
         assert!(!t.contains("SEC_8"));
         assert!(t.contains("... and 9 more"), "{t}");
@@ -565,19 +576,25 @@ mod tests {
     #[test]
     fn a_long_list_is_cut_with_a_count() {
         let long: Vec<String> = (0..60).map(|i| format!("lane-{i}")).collect();
-        let t = prompt_text(&[Planned {
-            name: "FOO".into(),
-            old: vec![],
-            new: long,
-        }]);
+        let t = prompt_text(
+            &[Planned {
+                name: "FOO".into(),
+                old: vec![],
+                new: long,
+            }],
+            "by",
+        );
         // 60 lanes is more than the unclipped line may carry
         assert!(t.is_err());
         let long: Vec<String> = (0..9).map(|i| format!("lane-{i}")).collect();
-        let t = prompt_text(&[Planned {
-            name: "FOO".into(),
-            old: vec![],
-            new: long.iter().cloned().chain(["x".repeat(130)]).collect(),
-        }])
+        let t = prompt_text(
+            &[Planned {
+                name: "FOO".into(),
+                old: vec![],
+                new: long.iter().cloned().chain(["x".repeat(130)]).collect(),
+            }],
+            "by",
+        )
         .unwrap();
         assert!(t.contains("... ("), "{t}");
     }
@@ -592,19 +609,23 @@ mod tests {
             })
             .collect();
         plan[11].new.push("sneaky".into());
-        let t = prompt_text(&plan).unwrap();
+        let t = prompt_text(&plan, "by").unwrap();
         assert!(!t.contains("SEC_11"));
         assert!(t.contains("Newly allowed (all entries): pm, sneaky"), "{t}");
         // exactly 8 entries: no "more" line; 9: one
-        assert!(!prompt_text(&plan[..8]).unwrap().contains("more"));
-        assert!(prompt_text(&plan[..9]).unwrap().contains("... and 1 more"));
+        assert!(!prompt_text(&plan[..8], "by").unwrap().contains("more"));
+        assert!(prompt_text(&plan[..9], "by")
+            .unwrap()
+            .contains("... and 1 more"));
         // a lane that only keeps its access is not "newly allowed"
         let kept = [Planned {
             name: "FOO".into(),
             old: s(&["pm"]),
             new: s(&["pm"]),
         }];
-        assert!(prompt_text(&kept).unwrap().contains("(all entries): none"));
+        assert!(prompt_text(&kept, "by")
+            .unwrap()
+            .contains("(all entries): none"));
     }
 
     #[test]
@@ -619,7 +640,7 @@ mod tests {
             old: vec![],
             new: s(&["a", "b"]),
         }];
-        assert_eq!(prompt_text(&p).unwrap().lines().count(), 3);
+        assert_eq!(prompt_text(&p, "by").unwrap().lines().count(), 4);
     }
 
     #[test]

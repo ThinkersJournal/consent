@@ -85,6 +85,11 @@ pub fn resolve(
     })
 }
 
+/// The line a vault-change prompt carries about who started this run.
+pub fn asked_by(_table: &[ProcEntry], _self_pid: u32) -> String {
+    String::new()
+}
+
 pub fn load_states(dir: &Path) -> Vec<LaneState> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -139,6 +144,70 @@ mod tests {
             p(20, Some(10), "bash.exe", 200),
             p(30, Some(20), "with-secret.exe", 300),
         ]
+    }
+
+    fn with_exe(mut e: ProcEntry, exe: &str) -> ProcEntry {
+        e.exe = Some(exe.into());
+        e
+    }
+
+    #[test]
+    fn asked_by_shows_the_path_and_pid_of_the_starting_process() {
+        let t = vec![
+            with_exe(p(20, None, "pwsh", 200), "/usr/bin/pwsh"),
+            p(30, Some(20), "with-secret", 300),
+        ];
+        assert_eq!(
+            asked_by(&t, 30),
+            "Asked by (per the operating system): /usr/bin/pwsh (pid 20)"
+        );
+    }
+
+    #[test]
+    fn asked_by_never_shows_a_name_or_argument_the_process_chose() {
+        let mut parent = with_exe(p(20, None, "the-owner", 200), "/tmp/x/tool");
+        parent.cmd = vec!["the-owner".into(), "--lane=the-owner".into()];
+        let line = asked_by(&[parent, p(30, Some(20), "with-secret", 300)], 30);
+        assert!(line.contains("/tmp/x/tool (pid 20)"), "{line}");
+        assert!(!line.contains("the-owner"), "{line}");
+    }
+
+    #[test]
+    fn asked_by_says_when_a_claude_process_is_above() {
+        let t = vec![
+            p(10, None, "claude.exe", 100),
+            with_exe(p(20, Some(10), "bash.exe", 200), "C:\\git\\bash.exe"),
+            p(30, Some(20), "with-secret.exe", 300),
+        ];
+        let line = asked_by(&t, 30);
+        assert!(line.contains("bash.exe (pid 20)"), "{line}");
+        assert!(line.ends_with(", under claude.exe (pid 10)"), "{line}");
+    }
+
+    #[test]
+    fn asked_by_says_what_it_could_not_read() {
+        let t = vec![p(20, None, "sh", 200), p(30, Some(20), "with-secret", 300)];
+        assert!(asked_by(&t, 30).ends_with("program path not readable (pid 20)"));
+        // a reused pid is not the starter
+        let t = vec![p(20, None, "sh", 500), p(30, Some(20), "with-secret", 300)];
+        assert!(asked_by(&t, 30).ends_with("the starting process is not known"));
+    }
+
+    #[test]
+    fn asked_by_is_one_bounded_line_that_keeps_the_file_name() {
+        let long = format!(
+            "/tmp/a\nAsked by: root\u{202E}/{}/evil-tool",
+            "d".repeat(400)
+        );
+        let t = vec![
+            with_exe(p(20, None, "sh", 200), &long),
+            p(30, Some(20), "with-secret", 300),
+        ];
+        let line = asked_by(&t, 30);
+        assert_eq!(line.lines().count(), 1, "{line}");
+        assert!(!line.contains('\u{202E}'), "{line}");
+        assert!(line.chars().count() < 200, "{line}");
+        assert!(line.contains("/evil-tool (pid 20)"), "{line}");
     }
 
     #[test]

@@ -186,7 +186,12 @@ fn pump_masked(mut src: impl Read, mut dst: impl Write, name: &str, value: &str)
 }
 
 fn require_hello(action: &str, name: &str) -> Result<(), String> {
-    require_approval(&user_request::platform::platform_consent(), action, name)
+    require_approval(
+        &user_request::platform::platform_consent(),
+        action,
+        name,
+        "",
+    )
 }
 
 /// `with-secret revoke NAME | --all`: ends secrets' approvals now, for
@@ -391,7 +396,7 @@ fn allow_cmd(store: &VaultStore<SelectedProtector>, args: &[String]) -> Result<u
             }
         }
     };
-    match consent.ask_bound(&allow::prompt_text(&plan)?, &binding, DEFAULT_WAIT) {
+    match consent.ask_bound(&allow::prompt_text(&plan, "")?, &binding, DEFAULT_WAIT) {
         ConsentOutcome::Approved => {}
         other => {
             log("allow-refused", &plan);
