@@ -20,11 +20,15 @@ use std::time::Duration;
 use ctap_hid_fido2::public_key::{PublicKey, PublicKeyType};
 use sha2::{Digest, Sha256};
 
+use crate::notify::Notifier;
 use crate::presence::{Presence, PresenceProvider};
 
 /// The relying-party id every credential is made for. Fixed: a signature for
 /// another id does not verify.
 pub const RPID: &str = "user-request.local";
+
+/// The title of the notification that carries the prompt.
+const SHOWN_TITLE: &str = "Approval requested: touch your security key only to approve";
 
 /// The enrolled credential, as stored.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -102,13 +106,15 @@ pub trait Authenticator: Send + Sync {
 pub struct Fido2Provider<A: Authenticator + 'static> {
     auth: std::sync::Arc<A>,
     path: PathBuf,
+    notifier: Box<dyn Notifier>,
 }
 
 impl<A: Authenticator + 'static> Fido2Provider<A> {
-    pub fn new(auth: A, path: impl Into<PathBuf>) -> Self {
+    pub fn new(auth: A, path: impl Into<PathBuf>, notifier: Box<dyn Notifier>) -> Self {
         Self {
             auth: std::sync::Arc::new(auth),
             path: path.into(),
+            notifier,
         }
     }
 
@@ -200,7 +206,7 @@ impl<A: Authenticator + 'static> PresenceProvider for Fido2Provider<A> {
         "fido2"
     }
 
-    fn ask(&self, challenge: &[u8; 32], _prompt: &str, wait: Duration) -> Presence {
+    fn ask(&self, challenge: &[u8; 32], prompt: &str, wait: Duration) -> Presence {
         let cred = match self.load() {
             Ok(c) => c,
             Err(e) => return Presence::Unavailable(e),
@@ -209,6 +215,16 @@ impl<A: Authenticator + 'static> PresenceProvider for Fido2Provider<A> {
             Ok(i) => i,
             Err(e) => return Presence::Unavailable(format!("credential id: {e}")),
         };
+        // the key has no screen: the person is shown the text first, and is
+        // not asked for a touch when it cannot be shown
+        let store = self.path.parent().unwrap_or(Path::new("."));
+        let tier = crate::tiered::key_tier(store).describe();
+        if let Err(w) = self
+            .notifier
+            .show(SHOWN_TITLE, &format!("{prompt}\n\n{tier}"), wait)
+        {
+            return Presence::Unavailable(format!("the prompt cannot be shown: {w}"));
+        }
         // the device call blocks until a touch; bound it by `wait`
         let (tx, rx) = mpsc::channel();
         let auth = self.auth.clone();
@@ -421,13 +437,102 @@ mod tests {
         }
     }
 
+    /// A notifier that records, or refuses with `fail`.
+    #[derive(Clone, Default)]
+    struct Shown {
+        log: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+        fail: Option<&'static str>,
+    }
+
+    impl Notifier for Shown {
+        fn show(&self, title: &str, body: &str, stays: Duration) -> Result<(), String> {
+            self.log
+                .lock()
+                .unwrap()
+                .push(format!("show {}s|{title}|{body}", stays.as_secs()));
+            self.fail.map_or(Ok(()), |w| Err(w.to_string()))
+        }
+    }
+
+    fn shown() -> Box<dyn Notifier> {
+        Box::new(Shown::default())
+    }
+
+    /// An authenticator that writes to the same log when it is asked.
+    struct Logged(Soft, Shown);
+
+    impl Authenticator for Logged {
+        fn assert(&self, r: &str, c: &[u8; 32], id: &[u8]) -> Result<RawAssertion, AuthError> {
+            self.1.log.lock().unwrap().push("ask".into());
+            self.0.assert(r, c, id)
+        }
+    }
+
+    fn logged(fail: Option<&'static str>) -> (Fido2Provider<Logged>, Shown, tempfile::TempDir) {
+        let (soft, cred) = Soft::new(|| Behaviour::Sign);
+        let log = Shown {
+            fail,
+            ..Shown::default()
+        };
+        let d = tempfile::tempdir().unwrap();
+        let p = Fido2Provider::new(
+            Logged(soft, log.clone()),
+            d.path().join("fido2.json"),
+            Box::new(log.clone()),
+        );
+        write_credential(&p.path, &cred).unwrap();
+        (p, log, d)
+    }
+
+    #[test]
+    fn the_prompt_and_key_tier_are_shown_before_the_key_is_asked() {
+        let (p, log, d) = logged(None);
+        assert_eq!(p.ask(&C, "Who: lane 'x'", W), Presence::Verified);
+        let log = log.log.lock().unwrap();
+        let tier = crate::tiered::key_tier(d.path()).describe();
+        assert_eq!(
+            *log,
+            [
+                format!(
+                    "show 5s|Approval requested: touch your security key only to approve\
+                     |Who: lane 'x'\n\n{tier}"
+                ),
+                "ask".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_prompt_that_cannot_be_shown_is_refused_and_the_key_is_never_asked() {
+        let (p, log, _d) = logged(Some("no desktop session"));
+        match p.ask(&C, "t", W) {
+            Presence::Unavailable(w) => assert!(
+                w.contains("cannot be shown") && w.contains("no desktop session"),
+                "{w}"
+            ),
+            o => panic!("{o:?}"),
+        }
+        let log = log.log.lock().unwrap();
+        assert!(!log.iter().any(|l| l == "ask"), "{log:?}");
+        // not approved, and the key's counter is untouched
+        assert_eq!(p.load().unwrap().counter, 0);
+    }
+
+    #[test]
+    fn nothing_is_shown_when_there_is_no_credential_to_ask_with() {
+        let (p, log, _d) = logged(None);
+        std::fs::remove_file(&p.path).unwrap();
+        assert!(matches!(p.ask(&C, "t", W), Presence::Unavailable(_)));
+        assert!(log.log.lock().unwrap().is_empty());
+    }
+
     const W: Duration = Duration::from_secs(5);
     const C: [u8; 32] = [9; 32];
 
     fn provider(b: fn() -> Behaviour) -> (Fido2Provider<Soft>, tempfile::TempDir) {
         let (soft, cred) = Soft::new(b);
         let d = tempfile::tempdir().unwrap();
-        let p = Fido2Provider::new(soft, d.path().join("fido2.json"));
+        let p = Fido2Provider::new(soft, d.path().join("fido2.json"), shown());
         write_credential(&p.path, &cred).unwrap();
         (p, d)
     }
@@ -579,7 +684,7 @@ mod tests {
         }
         let (_, cred) = Soft::new(|| Behaviour::Sign);
         let d = tempfile::tempdir().unwrap();
-        let p = Fido2Provider::new(Hang, d.path().join("f.json"));
+        let p = Fido2Provider::new(Hang, d.path().join("f.json"), shown());
         write_credential(&p.path, &cred).unwrap();
         assert_eq!(
             p.ask(&C, "t", Duration::from_millis(100)),
@@ -597,7 +702,7 @@ mod tests {
         }
         let (_, cred) = Soft::new(|| Behaviour::Sign);
         let d = tempfile::tempdir().unwrap();
-        let p = Fido2Provider::new(Boom, d.path().join("f.json"));
+        let p = Fido2Provider::new(Boom, d.path().join("f.json"), shown());
         write_credential(&p.path, &cred).unwrap();
         assert!(matches!(p.ask(&C, "t", W), Presence::Unavailable(_)));
     }
@@ -613,7 +718,7 @@ mod tests {
         ] {
             let (soft, _) = Soft::new(|| Behaviour::Sign);
             let d = tempfile::tempdir().unwrap();
-            let p = Fido2Provider::new(soft, d.path().join("f.json"));
+            let p = Fido2Provider::new(soft, d.path().join("f.json"), shown());
             std::fs::write(&p.path, body).unwrap();
             assert!(
                 matches!(p.ask(&C, "t", W), Presence::Unavailable(_)),
@@ -660,7 +765,7 @@ mod tests {
     fn no_enrolled_credential_is_unavailable() {
         let (soft, _) = Soft::new(|| Behaviour::Sign);
         let d = tempfile::tempdir().unwrap();
-        let p = Fido2Provider::new(soft, d.path().join("none.json"));
+        let p = Fido2Provider::new(soft, d.path().join("none.json"), shown());
         match p.ask(&C, "t", W) {
             Presence::Unavailable(w) => assert!(w.contains("enroll"), "{w}"),
             o => panic!("{o:?}"),
@@ -675,7 +780,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let path = d.path().join("fido2.json");
         enroll_hid(&path, None).expect("enrol: touch the key when it blinks");
-        let p = Fido2Provider::new(HidAuthenticator, path);
+        let p = Fido2Provider::new(HidAuthenticator, path, shown());
         // when asked, do NOT touch the key: the deadline must be TimedOut
         assert_eq!(
             p.ask(

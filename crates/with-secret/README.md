@@ -9,11 +9,12 @@ what the command prints. See `../../WITH-SECRET-DESIGN.md` and `../../docs/WITH-
 |---|---|---|
 | Vault at rest | DPAPI user scope (this tool's entropy) | the tiered key protector, `keyfile` tier only so far |
 | Vault directory | `%LOCALAPPDATA%\OverMind\with-secret` | `$XDG_STATE_HOME/OverMind/with-secret`, else `~/.local/state/OverMind/with-secret` |
-| Approval | Windows Hello | physical presence: a security key (build with `--features fido2`; needs `pkg-config` and `libudev-dev`), else every ask is `Unavailable` and nothing is released |
+| Approval | Windows Hello | physical presence: a security key (build with `--features fido2`; needs `pkg-config` and `libudev-dev` to build), with the prompt shown in a desktop notification (needs `/usr/bin/notify-send` and a desktop session), else every ask is `Unavailable` and nothing is released |
 | `vault set` input | hidden console input | hidden terminal input (echo off) |
 | Terminal `y/n` | none | **none, ever**: no flag, no environment variable (`user-request/tests/no_terminal_channel.rs`) |
 
-**Weaker on Linux, stated plainly.** The `keyfile` tier keeps its key-encrypting key in the same state tree as
+**Weaker on Linux, stated plainly.** A security key's touch shows that a person was there, not that they
+read the text. The `keyfile` tier keeps its key-encrypting key in the same state tree as
 the vault, so a copy or backup of that tree carries both, and any process running as the same user can read
 it. It keeps other users out and nothing more. DPAPI at least keeps the key out of a copied directory.
 `with-secret check` names the protection in use. Secret Service and TPM2 tiers
