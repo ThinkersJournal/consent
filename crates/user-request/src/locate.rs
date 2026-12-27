@@ -287,4 +287,39 @@ mod tests {
         let w = env(false, Some("C:/x"), None, None);
         assert!(try_dir(&w).is_err());
     }
+
+    #[test]
+    fn the_kek_path_names_a_key_file() {
+        let p = kek_path().unwrap();
+        assert!(p.is_absolute(), "{p:?}");
+        let name = p.file_name().unwrap().to_str().unwrap();
+        assert!(["kek", "user-request-kek"].contains(&name), "{p:?}");
+    }
+
+    #[test]
+    fn what_the_selected_protector_protects_it_gives_back() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Selected::for_dir(d.path());
+        let blob = s.protect(b"some key").unwrap();
+        assert_eq!(s.unprotect(&blob).unwrap(), b"some key");
+        // DPAPI names no tier; the key-file tier does
+        let tier = (!cfg!(windows)).then(|| "keyfile".to_string());
+        assert_eq!(s.tier(&blob), tier);
+    }
+
+    #[test]
+    fn the_current_environment_is_the_one_that_is_set() {
+        let var = |n: &str| {
+            std::env::var_os(n)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
+        let e = Env::current();
+        assert_eq!(e.windows, cfg!(windows));
+        assert_eq!(e.local_app_data, var("LOCALAPPDATA"));
+        assert_eq!(e.xdg_state_home, var("XDG_STATE_HOME"));
+        assert_eq!(e.home, var("HOME"));
+        // one of these is set wherever the tests run
+        assert!(e.local_app_data.is_some() || e.home.is_some());
+    }
 }
