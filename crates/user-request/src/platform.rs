@@ -50,6 +50,7 @@ pub fn platform_consent() -> PlatformConsent {
             providers.push(Box::new(crate::fido2::Fido2Provider::new(
                 crate::fido2::HidAuthenticator,
                 d.join("fido2-credential.json"),
+                Box::new(crate::notify::DesktopNotifier::system()),
             )));
         }
         PlatformConsent::Presence(crate::presence::PresenceConsent::new(providers))

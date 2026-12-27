@@ -16,6 +16,8 @@ pub mod dpapi;
 pub mod fido2;
 pub mod hello;
 pub mod locate;
+#[cfg(feature = "fido2")]
+pub mod notify;
 pub mod placement;
 #[cfg(windows)]
 mod placement_acl;

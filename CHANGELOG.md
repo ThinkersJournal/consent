@@ -3,6 +3,13 @@
 Version numbers continue OverMind's. The entries below 0.12.0 are the part of OverMind's
 `CHANGELOG.md` that concerns these two crates, kept so the history travels with the code.
 
+## 0.21.0 - 2026-12-27 (allocated by pm-assist; Breaking)
+
+- Linux, security-key approval: the approval notification now shows the prompt text and the tier in use
+  before the key is asked. Where it cannot be sent, the ask is refused with the reason. Needs
+  `/usr/bin/notify-send` (libnotify).
+- New `user_request::notify` (`fido2` feature).
+
 ## 0.20.2 - 2026-12-26 (allocated by pm-assist; tests and docs, not breaking)
 
 - README: both crates are on crates.io (it said `with-secret` was not).
