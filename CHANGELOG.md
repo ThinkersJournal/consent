@@ -3,7 +3,7 @@
 Version numbers continue OverMind's. The entries below 0.12.0 are the part of OverMind's
 `CHANGELOG.md` that concerns these two crates, kept so the history travels with the code.
 
-## Unreleased (**BREAKING**: `Fido2Provider::new` takes a `Notifier`)
+## 0.21.0 - 2026-12-27 (allocated by pm-assist; Breaking)
 
 - Linux, security-key approval: the approval notification now shows the prompt text and the tier in use
   before the key is asked. Where it cannot be sent, the ask is refused with the reason. Needs
