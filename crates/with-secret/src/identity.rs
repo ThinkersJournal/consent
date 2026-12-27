@@ -39,15 +39,8 @@ pub fn resolve(
         } // reused pid
         if is_claude(&parent.name) {
             let same_pid: Vec<&LaneState> = states.iter().filter(|s| s.pid == parent.pid).collect();
-            if same_pid.len() > 1 {
-                let mut roles: Vec<&str> = same_pid.iter().map(|s| s.role.as_str()).collect();
-                roles.sort_unstable();
-                eprintln!(
-                    "with-secret: warning: claude pid {} is recorded by {} lane-state files ({}); using the newest",
-                    parent.pid,
-                    same_pid.len(),
-                    roles.join(", ")
-                );
+            if let Some(w) = twin_warning(parent.pid, &same_pid) {
+                eprintln!("{w}");
             }
             // Stale twins share a pid (design 2026-10-16 s2): newest wins, ties
             // go to the alphabetically first role so order never matters.
@@ -82,6 +75,19 @@ pub fn resolve(
         claude_pid: anchor.pid,
         claude_start_secs: anchor.start_time_secs,
         managed: false,
+    })
+}
+
+/// The warning for a claude pid that more than one lane-state file records.
+fn twin_warning(pid: u32, same_pid: &[&LaneState]) -> Option<String> {
+    (same_pid.len() > 1).then(|| {
+        let mut roles: Vec<&str> = same_pid.iter().map(|s| s.role.as_str()).collect();
+        roles.sort_unstable();
+        format!(
+            "with-secret: warning: claude pid {pid} is recorded by {} lane-state files ({}); using the newest",
+            same_pid.len(),
+            roles.join(", ")
+        )
     })
 }
 
@@ -139,6 +145,18 @@ mod tests {
             p(20, Some(10), "bash.exe", 200),
             p(30, Some(20), "with-secret.exe", 300),
         ]
+    }
+
+    #[test]
+    fn only_two_or_more_state_files_for_a_pid_are_warned_about() {
+        let (a, b) = (state("zed", 10, "s-1"), state("abe", 10, "s-2"));
+        assert_eq!(twin_warning(10, &[]), None);
+        assert_eq!(twin_warning(10, &[&a]), None);
+        let w = twin_warning(10, &[&a, &b]).unwrap();
+        assert!(
+            w.contains("pid 10 is recorded by 2 lane-state files (abe, zed)"),
+            "{w}"
+        );
     }
 
     #[test]

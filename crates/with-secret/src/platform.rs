@@ -133,6 +133,13 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    #[test]
+    fn a_protector_for_a_directory_keeps_its_key_there() {
+        let d = PathBuf::from("some-dir");
+        assert_eq!(SelectedProtector::for_dir(&d).kek, Some(d.join("kek")));
+        assert_eq!(SelectedProtector::new().kek, None);
+    }
+
     fn env(windows: bool, lad: Option<&str>, xdg: Option<&str>, home: Option<&str>) -> Env {
         let p = |s: &str| PathBuf::from(s);
         Env {

@@ -1306,4 +1306,22 @@ mod tests {
         assert_eq!(words(r"$'a\'b' c", Shell::Posix), ["a'b", "c"]);
         assert_eq!(words("\"a`nb\"", Shell::PowerShell), ["anb"]);
     }
+
+    /// 470:27
+    #[test]
+    fn a_doubled_quote_stays_inside_a_powershell_string() {
+        assert_eq!(
+            split("\"abc\"\"d\";e", Shell::PowerShell),
+            some(&["\"abc\"\"d\"", "e"])
+        );
+    }
+
+    /// 512:35
+    #[test]
+    fn a_here_string_may_open_a_command() {
+        assert_eq!(
+            split("@'\nit's;y\n'@;z", Shell::PowerShell),
+            some(&["@'\nit's;y\n'@", "z"])
+        );
+    }
 }
