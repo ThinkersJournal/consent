@@ -3,6 +3,10 @@
 Version numbers continue OverMind's. The entries below 0.12.0 are the part of OverMind's
 `CHANGELOG.md` that concerns these two crates, kept so the history travels with the code.
 
+## 0.21.1 - 2026-12-28 (allocated by pm-assist; docs only)
+
+- Docs: README covers install and first use, what an approval covers, and Linux security-key approval.
+
 ## 0.21.0 - 2026-12-27 (allocated by pm-assist; Breaking)
 
 - Linux, security-key approval: the approval notification now shows the prompt text and the tier in use
